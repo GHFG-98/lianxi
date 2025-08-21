@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>接雨水逐步可视化</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        canvas {
+            border: 1px solid #333;
+            margin: 20px auto;
+            display: block;
+            background-color: #f5f5f5;
+        }
+        .info {
+            margin: 20px;
+            padding: 10px;
+            background-color: #e9f7fe;
+            border-radius: 5px;
+        }
+        .controls {
+            margin: 20px;
+        }
+        button {
+            padding: 8px 16px;
+            margin: 0 5px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>接雨水逐步可视化</h1>
+    <div class="info">
+        <p>高度数组: [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]</p>
+    </div>
+    <div class="controls">
+        <button id="prevStep">上一步</button>
+        <button id="nextStep">下一步</button>
+        <button id="autoRun">自动运行</button>
+        <button id="reset">重置</button>
+    </div>
+    <canvas id="rainwaterCanvas" width="800" height="400"></canvas>
+    <div id="result" class="info"></div>
+    <div id="status" class="info"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const height = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1];
+            const canvas = document.getElementById('rainwaterCanvas');
+            const ctx = canvas.getContext('2d');
+            const resultDiv = document.getElementById('result');
+            const statusDiv = document.getElementById('status');
+            
+            let left = 0, right = height.length - 1;
+            let left_max = 0, right_max = 0;
+            let water = 0;
+            let steps = [];
+            let currentStep = 0;
+            let autoRunInterval = null;
+
+            // 初始化按钮事件
+            document.getElementById('prevStep').addEventListener('click', prevStep);
+            document.getElementById('nextStep').addEventListener('click', nextStep);
+            document.getElementById('autoRun').addEventListener('click', toggleAutoRun);
+            document.getElementById('reset').addEventListener('click', reset);
+
+            // 绘制初始状态
+            drawInitialState();
+
+            // 计算所有步骤
+            calculateSteps();
+
+            // 绘制初始状态
+            function drawInitialState() {
+                const barWidth = 50;
+                const maxHeight = Math.max(...height);
+                const scale = canvas.height / (maxHeight + 2);
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // 绘制背景网格
+                ctx.strokeStyle = '#ddd';
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= maxHeight; i++) {
+                    const y = canvas.height - i * scale;
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvas.width, y);
+                    ctx.stroke();
+                    
+                    // 高度标签
+                    ctx.fillStyle = '#666';
+                    ctx.fillText(i + '', 5, y - 5);
+                }
+
+                // 绘制柱子
+                for (let i = 0; i < height.length; i++) {
+                    const barHeight = height[i] * scale;
+                    const x = 50 + i * 60;
+                    const y = canvas.height - barHeight;
+                    
+                    // 柱子
+                    ctx.fillStyle = '#555';
+                    ctx.fillRect(x, y, barWidth, barHeight);
+                    
+                    // 柱子标签
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(height[i], x + barWidth/2 - 5, y + 20);
+                }
+
+                // 绘制指针
+                drawPointers();
+            }
+
+            // 绘制指针
+            function drawPointers() {
+                const maxHeight = Math.max(...height);
+                const scale = canvas.height / (maxHeight + 2);
+                
+                // 左指针
+                const leftX = 50 + left * 60 + 25;
+                ctx.fillStyle = 'red';
+                ctx.beginPath();
+                ctx.moveTo(leftX, 20);
+                ctx.lineTo(leftX - 10, 40);
+                ctx.lineTo(leftX + 10, 40);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillText('左指针', leftX - 20, 15);
+                
+                // 右指针
+                const rightX = 50 + right * 60 + 25;
+                ctx.fillStyle = 'green';
+                ctx.beginPath();
+                ctx.moveTo(rightX, 20);
+                ctx.lineTo(rightX - 10, 40);
+                ctx.lineTo(rightX + 10, 40);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillText('右指针', rightX - 20, 15);
+            }
+
+            // 计算所有步骤
+            function calculateSteps() {
+                let tempLeft = 0, tempRight = height.length - 1;
+                let tempLeftMax = 0, tempRightMax = 0;
+                let tempWater = 0;
+                
+                while (tempLeft < tempRight) {
+                    const step = {
+                        left: tempLeft,
+                        right: tempRight,
+                        leftMax: tempLeftMax,
+                        rightMax: tempRightMax,
+                        water: tempWater,
+                        action: ''
+                    };
+                    
+                    if (height[tempLeft] < height[tempRight]) {
+                        step.action = `比较: height[${tempLeft}](${height[tempLeft]}) < height[${tempRight}](${height[tempRight]})`;
+                        if (height[tempLeft] >= tempLeftMax) {
+                            tempLeftMax = height[tempLeft];
+                            step.action += ` → 更新left_max = ${tempLeftMax}`;
+                        } else {
+                            tempWater += tempLeftMax - height[tempLeft];
+                            step.action += ` → 计算雨水: ${tempLeftMax - height[tempLeft]} (累计: ${tempWater})`;
+                        }
+                        tempLeft++;
+                    } else {
+                        step.action = `比较: height[${tempLeft}](${height[tempLeft]}) >= height[${tempRight}](${height[tempRight]})`;
+                        if (height[tempRight] >= tempRightMax) {
+                            tempRightMax = height[tempRight];
+                            step.action += ` → 更新right_max = ${tempRightMax}`;
+                        } else {
+                            tempWater += tempRightMax - height[tempRight];
+                            step.action += ` → 计算雨水: ${tempRightMax - height[tempRight]} (累计: ${tempWater})`;
+                        }
+                        tempRight--;
+                    }
+                    
+                    steps.push({
+                        ...step,
+                        left: tempLeft,
+                        right: tempRight,
+                        leftMax: tempLeftMax,
+                        rightMax: tempRightMax,
+                        water: tempWater
+                    });
+                }
+            }
+
+            // 绘制当前步骤
+            function drawStep(stepIndex) {
+                if (stepIndex < 0 || stepIndex >= steps.length) return;
+                
+                const step = steps[stepIndex];
+                left = step.left;
+                right = step.right;
+                left_max = step.leftMax;
+                right_max = step.rightMax;
+                water = step.water;
+                
+                drawInitialState();
+                
+                // 绘制已计算的雨水
+                const maxHeight = Math.max(...height);
+                const scale = canvas.height / (maxHeight + 2);
+                const barWidth = 50;
+                
+                for (let i = 0; i < stepIndex; i++) {
+                    const s = steps[i];
+                    if (s.left < s.right) {
+                        const x = 50 + s.left * 60;
+                        const y = canvas.height - (height[s.left] + (s.leftMax - height[s.left])) * scale;
+                        ctx.fillStyle = 'rgba(0, 150, 255, 0.5)';
+                        ctx.fillRect(x, y, barWidth, (s.leftMax - height[s.left]) * scale);
+                    } else {
+                        const x = 50 + s.right * 60;
+                        const y = canvas.height - (height[s.right] + (s.rightMax - height[s.right])) * scale;
+                        ctx.fillStyle = 'rgba(0, 150, 255, 0.5)';
+                        ctx.fillRect(x, y, barWidth, (s.rightMax - height[s.right]) * scale);
+                    }
+                }
+                
+                statusDiv.innerHTML = `<p>当前步骤: ${stepIndex + 1}/${steps.length}</p><p>${step.action}</p>`;
+                resultDiv.innerHTML = `<p>当前累计雨水量: ${water}</p>`;
+            }
+
+            // 上一步
+            function prevStep() {
+                if (currentStep > 0) {
+                    currentStep--;
+                    drawStep(currentStep);
+                }
+            }
+
+            // 下一步
+            function nextStep() {
+                if (currentStep < steps.length) {
+                    drawStep(currentStep);
+                    currentStep++;
+                }
+            }
+
+            // 自动运行
+            function toggleAutoRun() {
+                if (autoRunInterval) {
+                    clearInterval(autoRunInterval);
+                    autoRunInterval = null;
+                    document.getElementById('autoRun').textContent = '自动运行';
+                } else {
+                    document.getElementById('autoRun').textContent = '停止';
+                    autoRunInterval = setInterval(() => {
+                        if (currentStep >= steps.length) {
+                            clearInterval(autoRunInterval);
+                            autoRunInterval = null;
+                            document.getElementById('autoRun').textContent = '自动运行';
+                            return;
+                        }
+                        drawStep(currentStep);
+                        currentStep++;
+                    }, 1000);
+                }
+            }
+
+            // 重置
+            function reset() {
+                if (autoRunInterval) {
+                    clearInterval(autoRunInterval);
+                    autoRunInterval = null;
+                    document.getElementById('autoRun').textContent = '自动运行';
+                }
+                currentStep = 0;
+                left = 0;
+                right = height.length - 1;
+                left_max = 0;
+                right_max = 0;
+                water = 0;
+                drawInitialState();
+                statusDiv.innerHTML = '<p>准备开始...</p>';
+                resultDiv.innerHTML = '<p>当前累计雨水量: 0</p>';
+            }
+        });
+    </script>
+</body>
+</html>

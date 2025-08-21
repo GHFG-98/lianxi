@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>相交链表算法可视化</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .visualization {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 20px 0;
+            position: relative;
+            min-height: 300px;
+        }
+        .list-container {
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+            width: 100%;
+        }
+        .list {
+            display: flex;
+            align-items: center;
+            position: relative;
+            padding: 10px;
+        }
+        .list-label {
+            position: absolute;
+            left: -40px;
+            font-weight: bold;
+            color: #333;
+        }
+        .node {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #4CAF50;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 20px;
+            background-color: white;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .node.highlighted {
+            border-color: #f44336;
+            background-color: #ffebee;
+        }
+        .node.intersection {
+            border-color: #2196F3;
+            background-color: #e3f2fd;
+        }
+        .arrow {
+            flex: 1;
+            height: 2px;
+            background-color: #4CAF50;
+            position: relative;
+            min-width: 40px;
+            max-width: 40px;
+        }
+        .arrow::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: -4px;
+            width: 0;
+            height: 0;
+            border-left: 8px solid #4CAF50;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+        }
+        .pointer {
+            position: absolute;
+            top: -25px;
+            font-weight: bold;
+            color: #f44336;
+            transition: all 0.3s ease;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 4px;
+            background-color: #4CAF50;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 4px;
+            background-color: #e3f2fd;
+            color: #1976d2;
+            font-size: 15px;
+            line-height: 1.6;
+            white-space: pre-line;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .algorithm-explanation {
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            border-left: 4px solid #4CAF50;
+            border-radius: 4px;
+        }
+        .algorithm-explanation h2 {
+            margin-top: 0;
+            color: #2e7d32;
+            font-size: 1.2em;
+        }
+        .algorithm-explanation p {
+            margin: 10px 0;
+            line-height: 1.6;
+            color: #333;
+        }
+        .algorithm-explanation ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .algorithm-explanation li {
+            margin: 5px 0;
+            line-height: 1.6;
+            color: #333;
+        }
+        .example-selector {
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #f5f5f5;
+        }
+        select {
+            padding: 8px;
+            font-size: 16px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>相交链表算法可视化</h1>
+        
+        <div class="algorithm-explanation">
+            <h2>算法原理</h2>
+            <p>相交链表算法使用双指针法来查找两个链表的第一个相交节点。其核心思想是：通过让两个指针分别遍历两个链表，使它们走过相同的距离，从而在相交点相遇。</p>
+            <h2>关键步骤</h2>
+            <ul>
+                <li><strong>初始化：</strong>指针pA指向链表A的头节点，指针pB指向链表B的头节点</li>
+                <li><strong>移动规则：</strong>两个指针同时向前移动，当到达链表末尾时切换到另一个链表的头部</li>
+                <li><strong>相遇判断：</strong>如果两个指针指向同一个节点，则找到相交点；如果都变为null，则不存在相交点</li>
+                <li><strong>原理解释：</strong>假设链表A长度为a，链表B长度为b，相交部分长度为c：
+                    <ul>
+                        <li>指针pA走过的路径：a + (b-c)</li>
+                        <li>指针pB走过的路径：b + (a-c)</li>
+                        <li>两者路径长度相等，必定会在相交点相遇</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+
+        <div class="example-selector">
+            <label for="example-select">选择示例：</label>
+            <select id="example-select" onchange="loadExample()">
+                <option value="1">示例1：相交链表 [4,1,8,4,5] 和 [5,6,1,8,4,5]</option>
+                <option value="2">示例2：不相交链表 [1,2,3] 和 [4,5]</option>
+                <option value="3">示例3：一个链表为空</option>
+                <option value="4">示例4：两个链表都为空</option>
+                <option value="5">示例5：两个链表在第一个节点就相交</option>
+                <option value="6">示例6：B是A的子链表</option>
+            </select>
+        </div>
+
+        <div class="visualization">
+            <div class="list-container">
+                <div class="list" id="list-a">
+                    <span class="list-label">链表A</span>
+                </div>
+                <div class="list" id="list-b">
+                    <span class="list-label">链表B</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="prev-btn" onclick="prevStep()" disabled>上一步</button>
+            <button id="next-btn" onclick="nextStep()">下一步</button>
+            <button id="reset-btn" onclick="resetVisualization()">重置</button>
+        </div>
+
+        <div class="status" id="status">准备开始...</div>
+    </div>
+
+    <script>
+const examples = {
+    1: {
+        listA: [4, 1, 8, 4, 5],
+        listB: [5, 6, 1, 8, 4, 5],
+        intersectVal: 8,
+        skipA: 2,
+        skipB: 3
+    },
+    2: {
+        listA: [1, 2, 3],
+        listB: [4, 5],
+        intersectVal: null
+    },
+    3: {
+        listA: [10, 20],
+        listB: [],
+        intersectVal: null
+    },
+    4: {
+        listA: [],
+        listB: [],
+        intersectVal: null
+    },
+    5: {
+        listA: [100, 200],
+        listB: [100, 200],
+        intersectVal: 100,
+        skipA: 0,
+        skipB: 0
+    },
+    6: {
+        listA: [1, 2, 3, 4, 5],
+        listB: [3, 4, 5],
+        intersectVal: 3,
+        skipA: 2,
+        skipB: 0
+    }
+};
+
+let currentExample = examples[1];
+let currentStep = 0;
+let steps = [];
+let pointerA = null;
+let pointerB = null;
+let switched = { A: false, B: false };
+
+function createNode(value) {
+    const node = document.createElement('div');
+    node.className = 'node';
+    node.textContent = value;
+    return node;
+}
+
+function createArrow() {
+    const arrow = document.createElement('div');
+    arrow.className = 'arrow';
+    return arrow;
+}
+
+function createPointer(name, node) {
+    const pointer = document.createElement('div');
+    pointer.className = 'pointer';
+    pointer.textContent = name;
+    pointer.style.left = `${node.offsetLeft + (node.offsetWidth / 2) - (pointer.offsetWidth / 2)}px`;
+    return pointer;
+}
+
+function buildList(container, values, intersectNode = null, skipCount = -1) {
+    container.innerHTML = '';
+    container.appendChild(document.createElement('span'));
+
+    const nodes = [];
+    for (let i = 0; i < values.length; i++) {
+        const node = createNode(values[i]);
+        nodes.push(node);
+        container.appendChild(node);
+        
+        if (i < values.length - 1) {
+            container.appendChild(createArrow());
+        }
+    }
+
+    return nodes;
+}
+
+function updatePointers() {
+    if (currentStep >= steps.length) return;
+
+    const step = steps[currentStep];
+    if (step.pointerA !== null) {
+        let nodeA;
+        let containerA;
+        if (switched.A) {
+            nodeA = document.querySelectorAll('#list-b .node')[step.pointerA];
+            containerA = document.getElementById('list-b');
+        } else {
+            nodeA = document.querySelectorAll('#list-a .node')[step.pointerA];
+            containerA = document.getElementById('list-a');
+        }
+        if (nodeA) {
+            const containerRect = containerA.getBoundingClientRect();
+            const nodeRect = nodeA.getBoundingClientRect();
+            pointerA.style.left = `${nodeRect.left - containerRect.left + (nodeA.offsetWidth / 2) - (pointerA.offsetWidth / 2)}px`;
+        }
+    }
+    if (step.pointerB !== null) {
+        let nodeB;
+        let containerB;
+        if (switched.B) {
+            nodeB = document.querySelectorAll('#list-a .node')[step.pointerB];
+            containerB = document.getElementById('list-a');
+        } else {
+            nodeB = document.querySelectorAll('#list-b .node')[step.pointerB];
+            containerB = document.getElementById('list-b');
+        }
+        if (nodeB) {
+            const containerRect = containerB.getBoundingClientRect();
+            const nodeRect = nodeB.getBoundingClientRect();
+            pointerB.style.left = `${nodeRect.left - containerRect.left + (nodeB.offsetWidth / 2) - (pointerB.offsetWidth / 2)}px`;
+        }
+    }
+}
+
+function highlightNodes() {
+    if (currentStep >= steps.length) return;
+
+    const step = steps[currentStep];
+    document.querySelectorAll('.node').forEach(node => {
+        node.classList.remove('highlighted');
+        node.classList.remove('intersection');
+    });
+
+    if (step.highlightA !== null) {
+        const nodeA = document.querySelectorAll('#list-a .node')[step.highlightA];
+        if (nodeA) nodeA.classList.add('highlighted');
+    }
+    if (step.highlightB !== null) {
+        const nodeB = document.querySelectorAll('#list-b .node')[step.highlightB];
+        if (nodeB) nodeB.classList.add('highlighted');
+    }
+    if (step.intersection !== null) {
+        const nodeA = document.querySelectorAll('#list-a .node')[step.intersection];
+        const nodeB = document.querySelectorAll('#list-b .node')[step.intersection];
+        if (nodeA) nodeA.classList.add('intersection');
+        if (nodeB) nodeB.classList.add('intersection');
+    }
+}
+
+function updateStatus() {
+    if (currentStep >= steps.length) return;
+
+    const step = steps[currentStep];
+    document.getElementById('status').textContent = step.message;
+}
+
+function updateControls() {
+    document.getElementById('prev-btn').disabled = currentStep === 0;
+    document.getElementById('next-btn').disabled = currentStep === steps.length - 1;
+}
+
+function nextStep() {
+    if (currentStep < steps.length - 1) {
+        currentStep++;
+        updateVisualization();
+    }
+}
+
+function prevStep() {
+    if (currentStep > 0) {
+        currentStep--;
+        updateVisualization();
+    }
+}
+
+function updateVisualization() {
+    updatePointers();
+    highlightNodes();
+    updateStatus();
+    updateControls();
+}
+
+function resetVisualization() {
+    currentStep = 0;
+    switched = { A: false, B: false };
+    
+    const listAContainer = document.getElementById('list-a');
+    const listBContainer = document.getElementById('list-b');
+    
+    if (pointerA && pointerA.parentNode) {
+        pointerA.parentNode.removeChild(pointerA);
+        const firstNodeA = listAContainer.querySelector('.node');
+        if (firstNodeA) {
+            pointerA = createPointer('pA', firstNodeA);
+            listAContainer.appendChild(pointerA);
+        }
+    }
+    
+    if (pointerB && pointerB.parentNode) {
+        pointerB.parentNode.removeChild(pointerB);
+        const firstNodeB = listBContainer.querySelector('.node');
+        if (firstNodeB) {
+            pointerB = createPointer('pB', firstNodeB);
+            listBContainer.appendChild(pointerB);
+        }
+    }
+    
+    updateVisualization();
+}
+
+function movePointerToList(pointer, fromList, toList) {
+    if (pointer && pointer.parentNode) {
+        pointer.parentNode.removeChild(pointer);
+        toList.appendChild(pointer);
+        // 重置指针的位置样式
+        pointer.style.left = '0px';
+    }
+}
+
+function generateSteps() {
+    steps = [];
+    const { listA, listB, intersectVal, skipA = -1, skipB = -1 } = currentExample;
+
+    if (!listA.length && !listB.length) {
+        steps.push({
+            pointerA: null,
+            pointerB: null,
+            highlightA: null,
+            highlightB: null,
+            intersection: null,
+            message: '两个链表都为空，无交点。'
+        });
+        return;
+    }
+
+    if (!listA.length || !listB.length) {
+        steps.push({
+            pointerA: null,
+            pointerB: null,
+            highlightA: null,
+            highlightB: null,
+            intersection: null,
+            message: '至少一个链表为空，无交点。'
+        });
+        return;
+    }
+
+    let pA = 0;
+    let pB = 0;
+    switched.A = false;
+    switched.B = false;
+    let found = false;
+
+    while (!found && (pA < listA.length || pB < listB.length)) {
+        steps.push({
+            pointerA: pA,
+            pointerB: pB,
+            highlightA: pA < listA.length ? pA : null,
+            highlightB: pB < listB.length ? pB : null,
+            intersection: null,
+            message: `当前状态：\n指针A在节点${pA < listA.length ? listA[pA] : 'null'}，指针B在节点${pB < listB.length ? listB[pB] : 'null'}\n两个指针同时向前移动，直到找到相交点或需要切换链表。${pA < listA.length && pB < listB.length ? `\n比较当前节点：${listA[pA]} 和 ${listB[pB]}${listA[pA] === listB[pB] ? '，值相同，但可能不是相交点' : '，值不同，继续移动'}` : ''}`
+        });
+
+        if (pA >= listA.length) {
+            pA = 0;
+            switched.A = true;
+            movePointerToList(pointerA, document.getElementById('list-a'), document.getElementById('list-b'));
+            steps.push({
+                pointerA: pA,
+                pointerB: pB,
+                highlightA: pA,
+                highlightB: pB,
+                intersection: null,
+                message: '指针A到达链表A末尾，切换到链表B的头部。\n这是算法的关键步骤：通过切换链表，两个指针最终会在相交点相遇（如果存在相交点）。\n原理：两个指针分别走过的路径长度为：\n- 指针A：链表A长度 + 链表B中相交点前的长度\n- 指针B：链表B长度 + 链表A中相交点前的长度\n这样可以抵消两个链表长度不同的影响。'
+            });
+        } else if (pB >= listB.length) {
+            pB = 0;
+            switched.B = true;
+            movePointerToList(pointerB, document.getElementById('list-b'), document.getElementById('list-a'));
+            steps.push({
+                pointerA: pA,
+                pointerB: pB,
+                highlightA: pA,
+                highlightB: pB,
+                intersection: null,
+                message: '指针B到达链表B末尾，切换到链表A的头部。\n这样两个指针走过的总路径长度将会相等：\n- 如果有相交点，它们一定会在相交点相遇\n- 如果没有相交点，它们最终会同时到达各自链表的末尾'
+            });
+        }
+
+        if (intersectVal !== null && 
+            ((pA === skipA && pB === skipB) || 
+             (switched.A && pA === skipB) || 
+             (switched.B && pB === skipA))) {
+            found = true;
+            steps.push({
+                pointerA: pA,
+                pointerB: pB,
+                highlightA: pA,
+                highlightB: pB,
+                intersection: pA,
+                message: `找到相交点：${intersectVal}\n两个指针在相同的节点相遇，说明这就是链表的第一个相交点。\n原因：\n1. 两个指针走过的路径长度相等\n2. 从相交点开始，后续的节点都是共享的\n3. 因此，相遇的第一个节点就是相交点`
+            });
+            break;
+        }
+
+        if (!found) {
+            pA++;
+            pB++;
+        }
+
+        if (switched.A && switched.B && pA >= listA.length && pB >= listB.length) {
+            steps.push({
+                pointerA: null,
+                pointerB: null,
+                highlightA: null,
+                highlightB: null,
+                intersection: null,
+                message: '遍历完成，未找到相交点。\n原因分析：\n1. 两个指针都已经遍历完整个路径（包括切换到另一个链表）\n2. 始终没有在同一个节点相遇\n3. 这说明两个链表确实没有相交点'
+            });
+            break;
+        }
+    }
+}
+
+function loadExample() {
+    const selectedExample = document.getElementById('example-select').value;
+    currentExample = examples[selectedExample];
+    initializeVisualization();
+}
+
+function initializeVisualization() {
+    const listAContainer = document.getElementById('list-a');
+    const listBContainer = document.getElementById('list-b');
+
+    buildList(listAContainer, currentExample.listA);
+    buildList(listBContainer, currentExample.listB);
+
+    if (pointerA) pointerA.remove();
+    if (pointerB) pointerB.remove();
+
+    const firstNodeA = listAContainer.querySelector('.node');
+    const firstNodeB = listBContainer.querySelector('.node');
+
+    if (firstNodeA) {
+        pointerA = createPointer('pA', firstNodeA);
+        listAContainer.appendChild(pointerA);
+    }
+
+    if (firstNodeB) {
+        pointerB = createPointer('pB', firstNodeB);
+        listBContainer.appendChild(pointerB);
+    }
+
+    currentStep = 0;
+    generateSteps();
+    updateVisualization();
+}
+
+// 初始化可视化
+window.onload = initializeVisualization;
+    </script>
+</body>
+</html>
